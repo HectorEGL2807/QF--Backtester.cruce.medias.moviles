@@ -1,9 +1,7 @@
 import numpy as np
 import pandas as pd
 from returns import calculate_simple_returns, calculate_log_returns, calculate_cumulative_returns
-
-def make_df(prices):
-    return pd.DataFrame({"Adj Close": prices})
+from conftest import make_df
 
 def test_case_1():
     df = make_df([100, 110, 99])

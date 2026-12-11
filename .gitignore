@@ -1,3 +1,4 @@
 .DS_Store
 __pycache__/
 AAPL_data_processed.csv
+figures/

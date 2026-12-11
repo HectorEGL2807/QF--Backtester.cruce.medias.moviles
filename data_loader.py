@@ -39,15 +39,15 @@ def valid_csv_data(df):
         print("❌ El DataFrame está vacío.")
         return False
 
-    if pd.api.types.is_numeric_dtype(df["Adj Close"]) == False:
-        print("❌ La columna 'Adj Close' no es de tipo numérico.")
-        return False
-
     expected_columns = ['Date', 'Adj Close', 'Open', 'High', 'Low', 'Close', 'Volume']
     for column in expected_columns:
         if column not in df.columns:
             print(f"❕ Columna faltante: {column}")
             return False
+
+    if pd.api.types.is_numeric_dtype(df["Adj Close"]) == False:
+        print("❌ La columna 'Adj Close' no es de tipo numérico.")
+        return False
 
     if df.isnull().values.any():
         print("❌ El DataFrame contiene valores nulos.")
