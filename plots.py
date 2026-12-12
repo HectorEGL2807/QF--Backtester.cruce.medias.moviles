@@ -72,3 +72,27 @@ def plot_one_year(df, save=True, ticker_name=None):
 
     plt.show()
     plt.close()
+
+def plot_equity_curves(df, save=True, ticker_name=None, start=None):
+    data = df.loc[start:] if start is not None else df
+
+    strategy = data["Strategy Equity"] / data["Strategy Equity"].iloc[0]
+    buy_hold = data["Buy and Hold Equity"] / data["Buy and Hold Equity"].iloc[0]
+
+    pathlib.Path(BASE_DIR / "figures").mkdir(parents=True, exist_ok=True)
+    file_path = BASE_DIR / "figures" / f"{ticker_name}_equity_curves_plot.png" if ticker_name else None
+    plt.figure(figsize=(12, 6))
+    plt.plot(data.index, strategy, label="Strategy Equity", color="green", linewidth=3)
+    plt.plot(data.index, buy_hold, label="Buy and Hold Equity", color="red", linestyle="--")
+    plt.title('Equity Curve Over Time')
+    plt.yscale('log')
+    plt.xlabel('Date')
+    plt.ylabel('Equity Value')
+    plt.legend()
+    plt.grid(True)
+
+    if save and ticker_name:
+        plt.savefig(file_path)
+
+    plt.show()
+    plt.close()

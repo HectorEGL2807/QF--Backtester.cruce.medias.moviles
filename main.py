@@ -3,8 +3,9 @@ from returns import calculate_simple_returns, calculate_log_returns, calculate_c
 from utils import fmt_pct
 from checks import verify_total_return
 from signals import calculate_moving_average, calculate_state, detect_crossovers
-from plots import plot_returns, plot_prices, plot_one_year
-from analysis import crossover_durations, summarize_durations, show_crossover_context
+from plots import plot_returns, plot_prices, plot_one_year, plot_equity_curves
+from analysis import crossover_durations, summarize_durations
+from backtest import calculate_position, calculate_strategy_returns
 
 def main():
     ticker_name = input("Ingrese el nombre del ticker: ").upper()
@@ -40,22 +41,25 @@ def main():
         df = calculate_moving_average(df)
         df = calculate_state(df)
         df = detect_crossovers(df)
+        df = calculate_position(df)
+        df = calculate_strategy_returns(df)
 
         durations = crossover_durations(df)
         summary = summarize_durations(durations)
         print(summary.round(2))
 
-        show_crossover_context(df, df.index[df["Crossover"] == -1][0], days=2)
-        show_crossover_context(df, df.index[df["Crossover"] == 1][0], days=2)
+        print("Retornos acumulados de la estrategia: ", fmt_pct(df["Strategy Equity"].iloc[-1] - 1))
+        print("Retornos acumulados de Buy and Hold: ", fmt_pct(df["Buy and Hold Equity"].iloc[-1] - 1))
+        print("% de dias con posición activa: ", fmt_pct(df["Position"].mean()))
+        print("Cambios de posición: ", df["Position"].diff().abs().sum())
+        print("Estrategia en mejor dia: ", df.loc[df["Returns"].idxmax(), "Position"])
+        print("Estrategia en peor dia: ", df.loc[df["Returns"].idxmin(), "Position"])
 
-        cross_dates = df.index[df["Crossover"] != 0]
-        shortest = durations["Duration"].idxmin()
-        show_crossover_context(df, cross_dates[shortest], days=3)
-        show_crossover_context(df, cross_dates[shortest + 1], days=3)
+        #plot_returns(df, save=True, ticker_name=ticker_name)
+        #plot_prices(df, save=True, ticker_name=ticker_name)        
+        #plot_one_year(df, save=True, ticker_name=ticker_name)
 
-        plot_returns(df, save=True, ticker_name=ticker_name)
-        plot_prices(df, save=True, ticker_name=ticker_name)        
-        plot_one_year(df, save=True, ticker_name=ticker_name)
+        plot_equity_curves(df, save=True, ticker_name=ticker_name, start=df["State"].first_valid_index())
 
 if __name__ == "__main__":
     main()
