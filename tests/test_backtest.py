@@ -4,7 +4,7 @@ import pytest
 from conftest import make_df, prices
 from returns import calculate_simple_returns
 from signals import calculate_moving_average, calculate_state
-from backtest import calculate_position, calculate_strategy_returns
+from backtest import calculate_position, calculate_strategy_returns, calculate_net_returns
 
 
 def build():
@@ -61,3 +61,10 @@ def test_never_invested_earns_nothing():
     result = calculate_strategy_returns(df)
 
     assert (result["Strategy Equity"] == 1).all()
+
+def test_strategy_returns_zero_cost_per_trade():
+    df = build()
+    df = calculate_strategy_returns(df)
+    df = calculate_net_returns(df, cost_per_trade=0)
+
+    np.testing.assert_allclose(df["Net Strategy Return"], df["Strategy Return"])

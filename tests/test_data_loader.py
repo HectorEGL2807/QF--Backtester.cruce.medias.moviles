@@ -38,11 +38,11 @@ def test_non_numeric_adj_close():
     assert valid_csv_data(df) is False
 
 def test_missing_adj_close_column():
-    df = make_df(["2020-01-02", "2020-01-03"], [100.0, 101.0])
+    df = make_df([100.0, 101.0], ["2020-01-02", "2020-01-03"])
     df = df.drop(columns=["Adj Close"])
     assert valid_csv_data(df) is False
 
 def test_null_value_is_not_fixed_by_cleaning():
-    df = make_df(["2020-01-02", "2020-01-03"], [100.0, np.nan])
+    df = make_df([100.0, np.nan], ["2020-01-02", "2020-01-03"])
     assert valid_csv_data(df) is False
     assert valid_csv_data(clean_csv_data(df)) is False

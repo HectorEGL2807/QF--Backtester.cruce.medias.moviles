@@ -3,9 +3,10 @@ from returns import calculate_simple_returns, calculate_log_returns, calculate_c
 from utils import fmt_pct
 from checks import verify_total_return
 from signals import calculate_moving_average, calculate_state, detect_crossovers
-from plots import plot_returns, plot_prices, plot_one_year, plot_equity_curves
+from plots import plot_returns, plot_prices, plot_one_year, plot_equity_curves, plot_worst_drawdown
 from analysis import crossover_durations, summarize_durations
-from backtest import calculate_position, calculate_strategy_returns
+from backtest import calculate_position, calculate_strategy_returns, calculate_net_returns
+from metrics import build_performance_table, format_performance_table
 
 def main():
     ticker_name = input("Ingrese el nombre del ticker: ").upper()
@@ -43,21 +44,29 @@ def main():
         df = detect_crossovers(df)
         df = calculate_position(df)
         df = calculate_strategy_returns(df)
+        df = calculate_net_returns(df)
 
         durations = crossover_durations(df)
         summary = summarize_durations(durations)
+        table = build_performance_table(df)
         print(summary.round(2))
 
-        print("Retornos acumulados de la estrategia: ", fmt_pct(df["Strategy Equity"].iloc[-1] - 1))
-        print("Retornos acumulados de Buy and Hold: ", fmt_pct(df["Buy and Hold Equity"].iloc[-1] - 1))
+        print("🟢Retornos acumulados de la estrategia: ", fmt_pct(df["Strategy Equity"].iloc[-1] - 1))
+        print("🟢Retornos acumulados de Buy and Hold: ", fmt_pct(df["Buy and Hold Equity"].iloc[-1] - 1))
+        print("🟢Retorno neto de la estrategia(Con costos de operacion): ", fmt_pct(df["Net Strategy Equity"].iloc[-1] - 1))
         print("% de dias con posición activa: ", fmt_pct(df["Position"].mean()))
         print("Cambios de posición: ", df["Position"].diff().abs().sum())
         print("Estrategia en mejor dia: ", df.loc[df["Returns"].idxmax(), "Position"])
         print("Estrategia en peor dia: ", df.loc[df["Returns"].idxmin(), "Position"])
+        print(format_performance_table(table))
+
+        
 
         #plot_returns(df, save=True, ticker_name=ticker_name)
         #plot_prices(df, save=True, ticker_name=ticker_name)        
         #plot_one_year(df, save=True, ticker_name=ticker_name)
+        plot_worst_drawdown(df, save=True, ticker_name=ticker_name)
+
 
         plot_equity_curves(df, save=True, ticker_name=ticker_name, start=df["State"].first_valid_index())
 

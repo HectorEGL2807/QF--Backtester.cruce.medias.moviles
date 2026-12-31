@@ -1,36 +1,41 @@
 # Backtester de cruce de medias móviles
 
-Segundo proyecto de una serie de proyectos de *Quantitative Finance*. Es un backtester para una estrategia clásica de seguimiento de tendencia: **cruce de medias móviles**. El objetivo no es encontrar una estrategia rentable, sino construir una herramienta honesta que la evalúe y que sirva de base para los proyectos siguientes.
+Segundo proyecto de una serie de proyectos de *Quantitative Finance*. Es un backtester para una estrategia clásica de seguimiento de tendencia: **cruce de medias móviles**. El objetivo de este proyecto no es encontrar una estrategia rentable, sino construir una herramienta honesta que la evalúe, que reconozca sus propios sesgos y que sirva de base para los proyectos siguientes.
 
-> **Estado:** fases 1 y 2 terminadas (retornos, medias móviles, cruces y estadísticas de tendencias). La fase 3 (posiciones, ejecución y retorno de la estrategia) está en desarrollo, por lo que **este repositorio todavía no reporta resultados de la estrategia**.
+> **Estado:** fases 1 a 4 terminadas (retornos, medias móviles y cruces, posición y ejecución, costos y métricas). La fase 5 (sensibilidad a los parámetros, separación de datos de desarrollo y prueba, y otros activos) está pendiente, por lo que **los resultados de abajo son de un solo activo y un solo periodo, y no permiten generalizar**.
 
 ## La estrategia
 
 - **Media móvil simple (SMA):** promedio de los últimos *N* precios de cierre ajustado, incluyendo el día actual.
 - Se usan dos medias: una **rápida** (20 días) y una **lenta** (50 días).
-- **Cruce alcista:** la rápida pasa de estar por debajo de la lenta a estar por encima.
-- **Cruce bajista:** la rápida pasa de estar por encima de la lenta a estar por debajo.
+- **Cruce alcista:** la rápida pasa de estar por debajo de la lenta a estar por encima. **Cruce bajista:** el caso contrario.
+- **Regla de inversión (solo compra, *long-only*):** se invierte cuando la rápida está por encima de la lenta; en caso contrario se está fuera del mercado.
 
-## Qué hace hasta ahora
+## Qué hace
 
 1. **Carga y valida** los datos (columnas, tipos, nulos, fechas duplicadas o desordenadas, precios no positivos). Si hay duplicados o desorden, los corrige **en memoria** sin modificar el archivo original.
-2. **Calcula retornos** simples y logarítmicos, y sus acumulados.
-3. **Verifica** que el retorno total calculado de tres formas distintas coincida: precio final / precio inicial (A), composición de retornos simples (B) y exponencial de la suma de retornos logarítmicos (C).
-4. **Calcula las medias móviles**, el **estado** de tendencia (+1 / −1) y detecta los **cruces** (+1 alcista, −1 bajista).
-5. **Mide la duración** de cada tendencia y cuántos cruces son *whipsaws* (señales que se revierten en menos de 10 días de mercado).
-6. **Genera gráficas** de retornos acumulados y de precio con medias y cruces.
+2. **Calcula retornos** simples y logarítmicos, y verifica que el retorno total salga igual de tres formas distintas.
+3. **Calcula las medias móviles**, el estado de tendencia y detecta los cruces. Mide la duración de las tendencias y cuántos cruces son *whipsaws* (se revierten en menos de 10 días de mercado).
+4. **Convierte el estado en posición con un desfase de un día** y calcula el retorno diario de la estrategia y su curva de capital.
+5. **Descuenta costos de transacción** y calcula métricas (retorno total, CAGR, volatilidad, Sharpe, máximo *drawdown*, tiempo en el mercado) para la estrategia y para comprar y mantener.
+6. **Genera gráficas** de precio con medias y cruces, y de curvas de capital.
 
-## Decisiones de diseño
+## Supuestos y decisiones de diseño
 
-- **Solo precios ajustados:** todos los cálculos usan `Adj Close`, que incorpora splits y dividendos.
-- **Las medias no existen hasta tener la ventana completa:** los primeros 49 días de la media lenta son `NaN`. No se rellenan ni se calculan con ventanas parciales.
-- **Un cruce solo cuenta si hay estado válido hoy y ayer**, lo que evita un cruce falso el primer día en que existe la media lenta.
-- **Empate entre medias:** si las dos medias valen exactamente lo mismo, la tendencia se mantiene en el estado del día anterior.
-- **El backtester no escribe en la carpeta de datos:** solo consume el archivo que produce el pipeline.
+- **Sin *look-ahead bias*:** la señal se conoce al cierre del día *t* y la posición cambia el día *t + 1*. La posición del día es la posición objetivo del día anterior.
+- **Operación al precio de cierre**, sin deslizamiento (*slippage*) ni diferencial entre compra y venta, más allá del costo fijo.
+- **Costo de 0.1% por operación**, parámetro `COST_PER_TRADE` en `config.py`. Se carga el día en que empieza la nueva posición.
+- **El efectivo no rinde nada** cuando la estrategia está fuera del mercado.
+- **Tasa libre de riesgo = 0** en el Sharpe. Con tasas de interés positivas, el Sharpe de todas las columnas sería menor.
+- **Comparación justa:** las métricas y las curvas se miden desde el primer día con estado de tendencia (≈ febrero de 2012), el mismo punto de partida para la estrategia y para comprar y mantener.
+- **Solo precios ajustados** (`Adj Close`), que incorporan splits y dividendos.
+- Las medias no existen hasta tener la ventana completa: los primeros días no se rellenan ni se calculan con ventanas parciales.
+- Si las dos medias valen exactamente lo mismo, la tendencia se mantiene en el estado del día anterior.
+- El backtester **no escribe en la carpeta de datos**: solo consume el archivo que produce el pipeline.
 
 ## Datos de entrada
 
-El backtester espera un CSV por ticker en `data/clean/<TICKER>_data_processed.csv`, generado por el [pipeline de datos](https://github.com/HectorEGL2807/QF--Pipeline.de.datos.historicos) (proyecto 1), con las columnas:
+Un CSV por ticker en `data/clean/<TICKER>_data_processed.csv`, generado por el [pipeline de datos](#https://github.com/HectorEGL2807/QF--Pipeline.de.datos.historicos) (proyecto 1), con las columnas:
 
 `Date, Adj Close, Close, High, Low, Open, Volume`
 
@@ -40,12 +45,14 @@ La carpeta `data/` no se versiona.
 
 ```
 ├── main.py            # flujo completo
-├── config.py          # rutas y parámetros (ventanas de las medias, umbral de whipsaw)
+├── config.py          # rutas y parámetros (ventanas, umbral de whipsaw, costo por operación)
 ├── data_loader.py     # carga, validación y limpieza del CSV
 ├── returns.py         # retornos simples, logarítmicos y acumulados
-├── checks.py          # verificación A = B = C del retorno total
+├── checks.py          # verificación del retorno total (A = B = C)
 ├── signals.py         # medias móviles, estado y cruces
 ├── analysis.py        # duración de tendencias y whipsaws
+├── backtest.py        # posición, retornos de la estrategia y costos
+├── metrics.py         # CAGR, volatilidad, Sharpe, drawdown y tabla comparativa
 ├── plots.py           # gráficas (se guardan en figures/)
 ├── utils.py           # formato de porcentajes
 ├── tests/             # pruebas con pytest
@@ -57,26 +64,22 @@ La carpeta `data/` no se versiona.
 ```bash
 conda env create -f environment.yml
 conda activate quant
-python main.py          # pide el ticker, por ejemplo AAPL
+python main.py          # pide el ticker
 python -m pytest -v     # corre las pruebas
 ```
 
-## Resultados con AAPL (2011-12-02 a 2026-11-25, 3,767 días)
+## Resultados con AAPL (datos del 2011-12-02 al 2026-11-25)
 
-**Retornos**
+**Retornos y cruces** (periodo completo de datos)
 
 | Concepto | Valor |
 |---|---|
 | Retorno total (A = B = C) | 2,952.99% |
 | Suma de retornos simples diarios (D) | 401.49% |
-| Mejor día | 2025-04-09 (+15.33%) |
-| Peor día | 2020-03-16 (−12.86%) |
+| Mejor día / peor día | 2025-04-09 (+15.33%) / 2020-03-16 (−12.86%) |
+| Cruces de medias 20 / 50 | 88 (44 alcistas y 44 bajistas) |
 
-La suma de retornos simples subestima por mucho el retorno real: sumar ignora la composición.
-
-**Cruces de medias móviles (20 / 50):** 88 cruces, 44 alcistas y 44 bajistas.
-
-**Duración de las tendencias** (días de mercado; whipsaw = menos de 10 días):
+**Duración de las tendencias** (días de mercado; whipsaw = menos de 10 días)
 
 | Tipo | Tramos | Media | Mediana | Mín. | Máx. | Whipsaws |
 |---|---|---|---|---|---|---|
@@ -84,26 +87,49 @@ La suma de retornos simples subestima por mucho el retorno real: sumar ignora la
 | Alcista | 43 | 53.0 | 42.0 | 2 | 172 | 6 (14.0%) |
 | Total | 87 | 41.5 | 32.0 | 1 | 172 | 17 (19.5%) |
 
-![AAPL: precio, medias móviles y cruces](docs/AAPL_prices_plot.png)
+**Estrategia contra comprar y mantener** (desde el primer día con estado, costo de 0.1% por operación)
 
-**Observaciones**
+| Métrica | Estrategia (bruta) | Estrategia (neta) | Comprar y mantener |
+|---|---|---|---|
+| Retorno total | 563.88% | 507.38% | 2,235.32% |
+| CAGR | 13.69% | 13.01% | 23.81% |
+| Volatilidad anualizada | 19.76% | 19.76% | 28.28% |
+| Sharpe (tasa libre de riesgo 0) | 0.75 | 0.72 | 0.90 |
+| Máximo drawdown | −29.09% | −29.80% | −43.80% |
+| % del tiempo en el mercado | 64.25% | 64.25% | 100% |
+| Operaciones | 89 | 89 | 1 |
 
-- Las tendencias alcistas duran más que las bajistas, y representan cerca del 63% del tiempo de los tramos completos.
-- Casi 1 de cada 5 cambios de tendencia se revierte en menos de dos semanas: son las señales falsas típicas de esta estrategia.
-- El mejor día de la muestra (2025-04-09) ocurrió con la media rápida por debajo de la lenta. Una estrategia que solo compre en tendencia alcista habría estado fuera del mercado ese día; esto se evaluará en la fase 3.
+![AAPL: curvas de capital de la estrategia y de comprar y mantener](docs/AAPL_equity_curves_plot.png)
+
+**Lectura**
+
+- **En retorno, la estrategia pierde por mucho** contra comprar y mantener: 13.0% anual neto contra 23.8%.
+- **A cambio reduce el riesgo:** volatilidad cerca de 30% menor y una peor caída unos 15 puntos más suave. Pero buena parte de esa reducción se explica por estar invertida solo el 64% del tiempo, y el Sharpe sigue siendo menor (0.72 contra 0.90).
+- **Los costos no son el problema principal.** Las 89 operaciones cuestan unos 56 puntos de retorno total (de 564% a 507%); la diferencia con comprar y mantener se debe sobre todo a las subidas que la estrategia no captura.
+- Casi 1 de cada 5 cambios de tendencia (19.5%) se revierte en menos de dos semanas: son las señales falsas típicas de esta estrategia.
+- El mejor día de la muestra (2025-04-09) ocurrió con la estrategia fuera del mercado.
 
 ## Pruebas
 
-Las pruebas usan datos inventados que se pueden resolver a mano, no precios reales. Cubren retornos, la verificación del retorno total (incluido un caso que reproduce un error real que ya se corrigió), validación y limpieza de datos, medias móviles, estado, cruces (con una propiedad de alternancia) y duraciones de tendencias.
+Las pruebas usan datos inventados que se pueden resolver a mano, no precios reales. Cubren retornos y su verificación (incluido un caso que reproduce un error real ya corregido), validación y limpieza de datos, medias móviles, estado, cruces (con una propiedad de alternancia), duración de tendencias, posiciones, retorno de la estrategia (incluido un test que documenta cuánto inflaría el resultado el *look-ahead bias*), costos y métricas.
 
 ## Limitaciones
 
-- Un solo activo (AAPL) y un solo periodo, en el que la acción tuvo un desempeño excepcional. Elegir una acción que ya se sabe que subió es una forma de sesgo de supervivencia.
-- Por ahora no hay posiciones, costos de transacción ni métricas de la estrategia.
+- **Un solo activo y un solo periodo.** AAPL tuvo un desempeño excepcional en estos años, y elegir un activo que ya se sabe que subió es una forma de sesgo de supervivencia. Cualquier estrategia que no esté siempre invertida sale en desventaja.
+- **La muestra empieza en 2011** y no incluye crisis largas como 2000–2002 o 2008, donde las estrategias de tendencia suelen justificar su existencia.
+- **Ventanas 20 / 50 fijas y sin justificación formal.** No se optimizaron (lo que evita sobreajuste), pero tampoco se sabe qué tan sensibles son los resultados.
+- Costos simplificados, efectivo sin rendimiento y tasa libre de riesgo en 0 (ver supuestos).
 - Todavía no hay separación entre datos de desarrollo y de prueba.
 
-## Siguientes pasos
+## Siguientes pasos (fase 5)
 
-1. **Fase 3:** convertir el estado en posición y calcular el retorno de la estrategia. La posición del día *t* se decide con la información del cierre del día *t − 1* (desfase de un día) para evitar *look-ahead bias*.
-2. **Fase 4:** costos de transacción y métricas (Sharpe, drawdown, retorno anualizado) frente a comprar y mantener.
-3. **Fase 5:** sensibilidad a los parámetros, separación de datos de desarrollo y prueba, y pruebas con otros activos.
+1. **Sensibilidad a las ventanas:** una cuadrícula de combinaciones y de costos, buscando zonas estables en vez del mejor punto.
+2. **Separación cronológica 70 / 30:** elegir parámetros con el primer 70% de los datos y evaluar una sola vez en el 30% restante.
+3. **Otros activos:** un índice amplio, una acción volátil, una acción con mal desempeño y activos de otras clases, definidos antes de ver los resultados.
+4. **Historial más largo** para incluir crisis.
+5. **Conclusión escrita** sobre qué muestra y qué no el estudio.
+
+## Lecturas
+
+- Brock, Lakonishok y LeBaron (1992), *Simple Technical Trading Rules and the Stochastic Properties of Stock Returns*, Journal of Finance.
+- Moskowitz, Ooi y Pedersen (2012), *Time Series Momentum*, Journal of Financial Economics.

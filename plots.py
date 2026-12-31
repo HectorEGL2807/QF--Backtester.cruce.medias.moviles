@@ -96,3 +96,30 @@ def plot_equity_curves(df, save=True, ticker_name=None, start=None):
 
     plt.show()
     plt.close()
+
+def plot_worst_drawdown(df, save=True, ticker_name=None):
+    equity = df["Strategy Equity"]
+    peak = equity.cummax()
+    drawdown = (equity - peak) / peak
+
+    worst_drawdown_end = drawdown.idxmin()
+    worst_drawdown_start = equity.loc[:worst_drawdown_end].idxmax()
+
+    plt.figure(figsize=(12, 6))
+    plt.plot(equity.index, equity, label="Strategy Equity", color="blue", linewidth=3)
+    plt.fill_between(drawdown.index, equity.min(), equity.max(), where=(drawdown < 0), color='red', alpha=0.3, label='Drawdown')
+    plt.axvline(worst_drawdown_start, color='orange', linestyle='--', label='Worst Drawdown Start')
+    plt.axvline(worst_drawdown_end, color='purple', linestyle='--', label='Worst Drawdown End')
+    plt.title('Worst Drawdown Period')
+    plt.xlabel('Date')
+    plt.ylabel('Equity Value')
+    plt.legend()
+    plt.grid(True)
+
+    pathlib.Path(BASE_DIR / "figures").mkdir(parents=True, exist_ok=True)
+    file_path = BASE_DIR / "figures" / f"{ticker_name}_worst_drawdown_plot.png" if ticker_name else None
+    if save and ticker_name:
+        plt.savefig(file_path)
+
+    plt.show()
+    plt.close()
